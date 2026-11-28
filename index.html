@@ -66,7 +66,85 @@ react/cjs/react-jsx-runtime.production.js:
    * LICENSE file in the root directory of this source tree.
    *)
 */
-</script></body></html>
+</script>
+<style id="pt-css">
+#pt-fab{position:fixed;right:14px;bottom:14px;z-index:99999;background:#0b1220;color:#fff;border:2px solid #f59e0b;border-radius:999px;padding:10px 16px;font:700 13px/1.1 system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#pt-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99998;display:none}
+#pt-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,420px);max-height:88vh;overflow:auto;background:#111a2e;color:#e5e7eb;border:1px solid #334155;border-radius:14px;padding:18px;z-index:99999;display:none;font:14px/1.45 system-ui,sans-serif}
+#pt-modal h2{margin:0 0 4px;font-size:17px;color:#f59e0b}
+#pt-modal .pt-sub{font-size:11px;color:#94a3b8;margin-bottom:12px}
+#pt-modal label{display:block;font-size:12px;color:#94a3b8;margin:10px 0 4px}
+#pt-modal input,#pt-modal textarea{width:100%;box-sizing:border-box;background:#0b1220;color:#fff;border:1px solid #334155;border-radius:8px;padding:9px;font-size:15px}
+#pt-tips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+#pt-tips button{flex:1;min-width:52px;background:#1e293b;color:#fff;border:1px solid #334155;border-radius:8px;padding:8px 4px;font-size:13px;cursor:pointer}
+#pt-tips button.pt-on{background:#f59e0b;color:#0b1220;font-weight:700;border-color:#f59e0b}
+.pt-line{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}
+.pt-line b{color:#f59e0b}
+.pt-total{border-top:1px dashed #334155;margin-top:6px;padding-top:8px;font-size:17px;font-weight:800}
+#pt-modal .pt-btn{display:block;width:100%;margin-top:10px;background:#f59e0b;color:#0b1220;border:0;border-radius:10px;padding:11px;font-size:14px;font-weight:700;cursor:pointer}
+#pt-modal .pt-btn2{background:#1e293b;color:#fff;border:1px solid #334155}
+#pt-stars{display:flex;gap:6px;margin:6px 0}
+#pt-stars button{font-size:26px;background:none;border:0;cursor:pointer;color:#475569;padding:2px}
+#pt-stars button.pt-star{color:#f59e0b}
+#pt-avg{font-size:12px;color:#94a3b8;margin-top:6px}
+#pt-close{position:absolute;top:8px;right:12px;background:none;border:0;color:#94a3b8;font-size:20px;cursor:pointer}
+#pt-print{display:none}
+@media print{body>*:not(#pt-print){display:none!important}#pt-print{display:block!important;color:#000;font:13px/1.5 monospace;padding:12px}}
+#pt-print .ptc{text-align:center}#pt-print hr{border:0;border-top:1px dashed #000}
+</style>
+<div id="pt-print" aria-hidden="true"></div>
+<button id="pt-fab" type="button" onclick="ptOpen()">Propina y ticket</button>
+<div id="pt-overlay" onclick="ptClose()"></div>
+<div id="pt-modal" role="dialog" aria-label="Propina, ticket y calificacion">
+<button id="pt-close" type="button" onclick="ptClose()" aria-label="Cerrar">×</button>
+<h2>Cobro: propina y ticket</h2>
+<div class="pt-sub">Modulo aditivo de demostracion · datos ficticios · no modifica la caja del sistema</div>
+<label for="pt-sub-in">Total de la cuenta ($)</label>
+<input id="pt-sub-in" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="ptCalc()">
+<label>Propina</label>
+<div id="pt-tips">
+<button type="button" data-p="0" onclick="ptTip(0)">Sin</button>
+<button type="button" data-p="10" onclick="ptTip(10)">10%</button>
+<button type="button" data-p="15" onclick="ptTip(15)">15%</button>
+<button type="button" data-p="20" onclick="ptTip(20)">20%</button>
+</div>
+<label for="pt-tip-custom">Otro % de propina</label>
+<input id="pt-tip-custom" type="number" min="0" max="100" step="1" placeholder="%" oninput="ptCustom()">
+<div class="pt-line"><span>Cuenta</span><b id="pt-v-sub">$0.00</b></div>
+<div class="pt-line"><span>Propina</span><b id="pt-v-tip">$0.00</b></div>
+<div class="pt-line pt-total"><span>Total a cobrar</span><b id="pt-v-tot">$0.00</b></div>
+<button class="pt-btn" type="button" onclick="ptTicket()">Generar ticket e imprimir</button>
+<label style="margin-top:16px">Calificacion del cliente</label>
+<div id="pt-stars"></div>
+<textarea id="pt-comment" rows="2" placeholder="Comentario del cliente (opcional)"></textarea>
+<button class="pt-btn pt-btn2" type="button" onclick="ptRate()">Guardar calificacion</button>
+<div id="pt-avg"></div>
+</div>
+<script id="pt-js">
+var ptP=0,ptStars=0;
+function ptMoney(n){return '$'+n.toFixed(2)}
+function ptOpen(){document.getElementById('pt-overlay').style.display='block';document.getElementById('pt-modal').style.display='block';ptAvg();ptStarsDraw()}
+function ptClose(){document.getElementById('pt-overlay').style.display='none';document.getElementById('pt-modal').style.display='none'}
+function ptTip(p){ptP=p;document.getElementById('pt-tip-custom').value='';var bs=document.querySelectorAll('#pt-tips button');for(var i=0;i<bs.length;i++){bs[i].className=Number(bs[i].getAttribute('data-p'))===p?'pt-on':''}ptCalc()}
+function ptCustom(){var v=parseFloat(document.getElementById('pt-tip-custom').value);ptP=isNaN(v)?0:Math.min(100,Math.max(0,v));var bs=document.querySelectorAll('#pt-tips button');for(var i=0;i<bs.length;i++){bs[i].className=''}ptCalc()}
+function ptVals(){var s=parseFloat(document.getElementById('pt-sub-in').value);s=isNaN(s)?0:Math.max(0,s);var t=s*ptP/100;return{s:s,t:t,tot:s+t}}
+function ptCalc(){var v=ptVals();document.getElementById('pt-v-sub').textContent=ptMoney(v.s);document.getElementById('pt-v-tip').textContent=ptMoney(v.t)+' ('+ptP+'%)';document.getElementById('pt-v-tot').textContent=ptMoney(v.tot)}
+function ptTicket(){ptFillTicket();window.print()}
+function ptFillTicket(){var v=ptVals();var d=new Date();
+document.getElementById('pt-print').innerHTML='<div class="ptc"><b>RESTAURANTE (DEMO)</b><br>Ticket de demostracion<br>Datos ficticios, sin validez fiscal</div><hr>'+
+'<div>Fecha: '+d.toLocaleDateString('es-MX')+' '+d.toLocaleTimeString('es-MX')+'</div><hr>'+
+'<table style="width:100%"><tr><td>Cuenta</td><td style="text-align:right">'+ptMoney(v.s)+'</td></tr>'+
+'<tr><td>Propina ('+ptP+'%)</td><td style="text-align:right">'+ptMoney(v.t)+'</td></tr>'+
+'<tr><td><b>TOTAL</b></td><td style="text-align:right"><b>'+ptMoney(v.tot)+'</b></td></tr></table><hr>'+
+'<div class="ptc">GRACIAS POR SU VISITA</div>'}
+function ptStarsDraw(){var w=document.getElementById('pt-stars');w.innerHTML='';for(var i=1;i<=5;i++){var b=document.createElement('button');b.type='button';b.textContent='★';b.className=i<=ptStars?'pt-star':'';b.setAttribute('data-s',i);b.onclick=(function(n){return function(){ptStars=n;ptStarsDraw()}})(i);w.appendChild(b)}}
+function ptRates(){try{return JSON.parse(localStorage.getItem('pt-calificaciones')||'[]')}catch(e){return[]}}
+function ptRate(){if(ptStars<1){alert('Elige de 1 a 5 estrellas');return}var a=ptRates();a.push({s:ptStars,c:document.getElementById('pt-comment').value,f:new Date().toISOString()});localStorage.setItem('pt-calificaciones',JSON.stringify(a));ptStars=0;document.getElementById('pt-comment').value='';ptStarsDraw();ptAvg()}
+function ptAvg(){var a=ptRates();var el=document.getElementById('pt-avg');if(!a.length){el.textContent='Sin calificaciones todavia';return}var s=0;for(var i=0;i<a.length;i++){s+=a[i].s}el.textContent='Promedio del cliente: '+(s/a.length).toFixed(1)+' de 5 ('+a.length+' opiniones guardadas en este dispositivo)'}
+if(location.hash==='#pt-test'){window.addEventListener('load',function(){ptOpen();document.getElementById('pt-sub-in').value='450';ptTip(15);ptFillTicket()})}
+</script>
+
+</body></html>
 <style id="v2css">
   :focus-visible{outline:2px solid currentColor;outline-offset:2px}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
